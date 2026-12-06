@@ -1,0 +1,63 @@
+.page {
+    height: 100%;
+}
+
+.decor__outer {
+    background-color: #E4E4E4;
+    padding: 30px;
+}
+
+.ui.horizontal.divider.header {
+    margin-top: 30px;
+}
+
+.footer {
+    height: 50px;
+}
+
+.icon__wrapper {
+    max-width: 20px;
+    max-height: 20px;
+}
+
+.icon_td_none {
+    text-decoration: none;
+    color: inherit;
+
+}
+
+.main__image {
+    max-width: 108.5px;
+    max-height: 108.5px;
+}
+
+.align__center {
+    display: flex !important;
+    align-items: center !important;
+}
+
+.idle__cursor {
+    cursor: default !important;
+}
+
+.mystery__text {
+    color: gray
+}
+
+.squary__input {
+    max-width: 110px;
+    max-height: 50px;
+}
+
+.ui.input.valid>input {
+    border-color: #21ba45 !important;
+    color: #16ab39;
+}
+
+.ui.input.valid>input:focus {
+    border-color: #16ab39 !important;
+}
+
+.ui.input.valid>.icon {
+    color: #21ba45 !important;
+}

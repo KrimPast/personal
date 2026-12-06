@@ -5,7 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Персональная страница Никиты Егорова</title>
-  <link rel="stylesheet" type="text/css" href="vendor/semantic-ui/semantic.min.css" />
+  <link rel="stylesheet" type="text/css"
+    href="{{ url_for('static', filename='vendor/semantic-ui/semantic.min.css') }}" />
+
   <!-- Yandex.Metrika counter -->
   <script type="text/javascript">
     (function (m, e, t, r, i, k, a) {
@@ -52,8 +54,8 @@
   <!-- /Yandex.Metrika counter -->
   <script src="https://code.jquery.com/jquery-3.1.1.min.js"
     integrity="sha256-hVVnYaiADRTO2PzUGmuLJr8BLUSjGIZsDYGmIJLv2b8=" crossorigin="anonymous"></script>
-  <script src="vendor/semantic-ui/semantic.min.js"></script>
-  <link rel="stylesheet" href="css/style.css" />
+  <script src="{{ url_for('static', filename='vendor/semantic-ui/semantic.min.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 
 <body>
@@ -73,7 +75,7 @@
       </h3>
       <div class="ui grid stackable">
         <div class="three wide column">
-          <img class="ui circular image main__image" src="images/photo.jpg" />
+          <img class="ui circular image main__image" src="{{ url_for('static', filename='images/photo.jpg') }}" />
         </div>
         <div class="nine wide column align__center">
           <div class="ui list">
@@ -144,7 +146,7 @@
       <div class="ui bulleted list">
         <div class="item">
           <div class="content">
-            <a class="icon_td_none" href="https://archlinux.org/"><i class="linux large icon"></i></a>
+            <a id="link__arch" class="icon_td_none" href="https://archlinux.org/"><i class="linux large icon"></i></a>
             На постоянной основе использую Arch Linux + XMonad
           </div>
         </div>
@@ -188,9 +190,19 @@
       </div>
     </div>
     <div class="footer"></div>
+    <div class="ui fluid container">
+      <div class="ui right aligned basic segment">
+        <div class="ui icon input squary__input error focus" id="press_input">
+          <input type="text" placeholder="press btn">
+
+          <i class="keyboard icon"></i>
+        </div>
+        <div class="mystery__text">найдено секреток {{ hidden__visited }}/{{ hidden__amount }}</div>
+      </div>
+    </div>
   </div>
 
-  <script src="js/main.js"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 
 </html>
