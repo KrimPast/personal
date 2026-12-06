@@ -117,7 +117,7 @@
 
 .magic-fields {
     display: grid;
-    grid-template-columns: minmax(140px, 1fr) minmax(220px, 2fr) minmax(90px, .7fr);
+    grid-template-columns: minmax(120px, 1fr) minmax(190px, 2fr) minmax(85px, .7fr) minmax(170px, 1.6fr);
     gap: 14px;
 }
 
@@ -156,6 +156,28 @@
     color: #999;
     font-size: 11px;
     font-weight: 400;
+    line-height: 1.45;
+}
+
+.magic-field small a {
+    color: #666;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.magic-auth-note {
+    margin: 14px 0 0;
+    color: #777;
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.magic-auth-note code {
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: #f2f2f2;
+    color: #555;
+    overflow-wrap: anywhere;
 }
 
 .magic-connect {
@@ -376,6 +398,11 @@
         grid-row: 1;
     }
 
+    .magic-field-auth {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+
     .magic-notes {
         grid-template-columns: 1fr;
         gap: 13px;
@@ -411,7 +438,8 @@
 
     .magic-field-nickname,
     .magic-field-host,
-    .magic-field-port {
+    .magic-field-port,
+    .magic-field-auth {
         grid-column: 1;
         grid-row: auto;
     }

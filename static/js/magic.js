@@ -20,9 +20,43 @@
     event.preventDefault();
     if (clientStarted) return;
 
-    const username = document.getElementById("player-name").value.trim();
-    const host = document.getElementById("server-host").value.trim();
-    const port = Number(document.getElementById("server-port").value);
+    const usernameInput = document.getElementById("player-name");
+    const hostInput = document.getElementById("server-host");
+    const portInput = document.getElementById("server-port");
+    const mppassInput = document.getElementById("server-mppass");
+
+    let username = usernameInput.value.trim();
+    let host = hostInput.value.trim();
+    let port = Number(portInput.value);
+    let mppass = mppassInput.value.trim();
+
+    // ClassiCube's server list can expose a signed direct-connect URI:
+    // mc://<ip>:<port>/<username>/<mppass>. Parse it locally in the browser.
+    if (/^mc:\/\//i.test(mppass)) {
+      try {
+        const directUrl = new URL(mppass);
+        const [directUsername, directMppass] = directUrl.pathname
+          .split("/")
+          .filter(Boolean)
+          .map((part) => decodeURIComponent(part));
+
+        if (directUrl.protocol !== "mc:" || !directUrl.hostname || !directUrl.port || !directUsername || !directMppass) {
+          throw new Error("Direct URL must look like mc://IP:PORT/USERNAME/MPPASS");
+        }
+
+        host = directUrl.hostname;
+        port = Number(directUrl.port);
+        username = directUsername;
+        mppass = directMppass;
+        usernameInput.value = username;
+        hostInput.value = host;
+        portInput.value = String(port);
+        mppassInput.value = mppass;
+      } catch (error) {
+        setStatus("Не удалось прочитать Direct URL. Ожидается mc://IP:PORT/НИК/MPPASS.");
+        return;
+      }
+    }
 
     if (!/^[A-Za-z0-9_]{1,16}$/.test(username)) {
       setStatus("Никнейм: от 1 до 16 символов, только латиница, цифры и _.");
@@ -42,13 +76,17 @@
     form.querySelectorAll("input").forEach((input) => { input.readOnly = true; });
     gameShell.hidden = false;
     canvas.focus();
-    setStatus(`Подключаем ${username} к ${host}:${port}… Если сервер не поддерживает web client, подключение не состоится.`);
+    setStatus(mppass
+      ? `Подключаем ${username} к ${host}:${port}…`
+      : `Подключаем ${username} к ${host}:${port} без mppass. Это сработает только на серверах без проверки аккаунта.`);
 
     // ClassiCube's Emscripten client reads this global before the script executes.
     window.Module = {
       preRun: [],
       postRun: [],
-      arguments: [username, "", host, String(port)],
+      // The order is username, mppass, server IP/host, server port.
+      // An empty mppass only works on servers that disable name verification.
+      arguments: [username, mppass, host, String(port)],
       print: (...args) => console.log("[ClassiCube]", ...args),
       printErr: (...args) => console.error("[ClassiCube]", ...args),
       canvas,

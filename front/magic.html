@@ -35,7 +35,7 @@
       </div>
 
       {% if classicube_available %}
-      <form id="connect-form" class="magic-form">
+      <form id="connect-form" class="magic-form" method="post" autocomplete="off" onsubmit="return false;">
         <div class="magic-fields">
           <label class="magic-field magic-field-nickname">
             <span>Никнейм</span>
@@ -57,6 +57,13 @@
               value="{{ default_server_port }}" min="1" max="65535" required />
             <small>Обычно 25565</small>
           </label>
+          <label class="magic-field magic-field-auth">
+            <span>Ключ ClassiCube (mppass) — необязательно</span>
+            <input id="server-mppass" type="password"
+              placeholder="Вставь mppass или полный mc:// Direct URL"
+              maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <small>Для серверов с проверкой аккаунта. <a href="https://www.classicube.net/acc/login/" target="_blank" rel="noopener noreferrer">Войти в ClassiCube</a>, затем открыть <a href="https://www.classicube.net/api/servers/" target="_blank" rel="noopener noreferrer">список серверов API</a> и скопировать mppass для нужного сервера. Можно также вставить полный Direct URL.</small>
+          </label>
         </div>
         <button id="connect-button" class="magic-connect" type="submit">
           <i class="play icon"></i> Подключиться
@@ -70,6 +77,8 @@
           Render Build Command из <code>render.yaml</code>.</p>
       </div>
       {% endif %}
+
+      <p class="magic-auth-note">Не вводи здесь пароль от ClassiCube. Нужен только серверный <code>mppass</code> из Direct URL вида <code>mc://IP:PORT/НИК/MPPASS</code>; ник должен совпадать с аккаунтом ClassiCube. Ключ не сохраняется и не отправляется на сервер сайта; он передаётся запущенному клиенту ClassiCube. Не публикуй и не пересылай его.</p>
 
       <div id="game-status" class="magic-status" role="status" aria-live="polite">
         {% if classicube_available %}
@@ -111,8 +120,8 @@
       <div class="magic-note">
         <i class="server icon"></i>
         <div>
-          <strong>Совместимость</strong>
-          <p>В официальной документации ClassiCube поддержка web client указана для MCGalaxy. Сервер должен быть доступен извне; для серверов с дополнительной авторизацией может потребоваться обычный клиент.</p>
+          <strong>Авторизация</strong>
+          <p>Серверы с проверкой аккаунта требуют mppass. Войди на ClassiCube.net в этом браузере и открой API server list: для авторизованных пользователей он показывает mppass. Вставь токен сюда или полный Direct URL вида mc://IP:PORT/НИК/MPPASS. Пароль от аккаунта здесь не нужен.</p>
         </div>
       </div>
       <div class="magic-note">
