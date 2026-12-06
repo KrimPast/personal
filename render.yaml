@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: personal-page
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python scripts/download_classicube_assets.py
+    startCommand: gunicorn --chdir back --bind 0.0.0.0:$PORT main:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f7f7f7" />
+  <title>ClassiCube multiplayer — Никита Егоров</title>
+  <link rel="stylesheet" type="text/css"
+    href="{{ url_for('static', filename='vendor/semantic-ui/semantic.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/magic.css') }}" />
+</head>
+
+<body class="magic-body">
+  <main class="magic-page">
+    <nav class="magic-nav" aria-label="Навигация">
+      <a href="/" class="magic-back"><i class="arrow left icon"></i> На главную</a>
+      <span class="magic-nav-title">Персональная страница Никиты Егорова</span>
+    </nav>
+
+    <header class="magic-header">
+      <div class="magic-eyebrow"><span class="magic-pixel"></span> MULTIPLAYER</div>
+      <h1>ClassiCube</h1>
+      <p>Старый добрый Minecraft Classic — прямо в браузере.</p>
+    </header>
+
+    <section class="magic-panel" aria-labelledby="connect-title">
+      <div class="magic-panel-heading">
+        <div>
+          <div class="magic-section-label">ПОДКЛЮЧЕНИЕ К СЕРВЕРУ</div>
+          <h2 id="connect-title">Зайти в игру</h2>
+        </div>
+        <span class="magic-version">WEB CLIENT</span>
+      </div>
+
+      {% if classicube_available %}
+      <form id="connect-form" class="magic-form">
+        <div class="magic-fields">
+          <label class="magic-field magic-field-nickname">
+            <span>Никнейм</span>
+            <input id="player-name" name="username" type="text" value="Player"
+              placeholder="Например, Steve" minlength="1" maxlength="16"
+              pattern="[A-Za-z0-9_]+" autocomplete="nickname" required />
+            <small>Латинские буквы, цифры и _</small>
+          </label>
+          <label class="magic-field magic-field-host">
+            <span>Адрес сервера</span>
+            <input id="server-host" name="host" type="text"
+              value="{{ default_server_host }}" placeholder="play.example.net или IP"
+              maxlength="253" autocomplete="url" spellcheck="false" required />
+            <small>Домен или IPv4-адрес, без http://</small>
+          </label>
+          <label class="magic-field magic-field-port">
+            <span>Порт</span>
+            <input id="server-port" name="port" type="number"
+              value="{{ default_server_port }}" min="1" max="65535" required />
+            <small>Обычно 25565</small>
+          </label>
+        </div>
+        <button id="connect-button" class="magic-connect" type="submit">
+          <i class="play icon"></i> Подключиться
+        </button>
+      </form>
+      {% else %}
+      <div class="magic-setup-warning" role="status">
+        <strong>Игровой клиент ещё не загружен.</strong>
+        <p>Перед запуском скачайте официальные файлы клиента командой
+          <code>python scripts/download_classicube_assets.py</code> или выполните
+          Render Build Command из <code>render.yaml</code>.</p>
+      </div>
+      {% endif %}
+
+      <div id="game-status" class="magic-status" role="status" aria-live="polite">
+        {% if classicube_available %}
+          Укажи адрес сервера и никнейм, чтобы начать.
+        {% else %}
+          Ожидание файлов ClassiCube.
+        {% endif %}
+      </div>
+
+      <div id="game-shell" class="magic-game-shell" hidden>
+        <div class="magic-game-toolbar">
+          <span><span class="magic-live-dot"></span> ИГРА В БРАУЗЕРЕ</span>
+          <div class="magic-game-actions">
+            <button type="button" id="fullscreen-button" class="magic-tool-button">
+              <i class="expand icon"></i> Полный экран
+            </button>
+            <button type="button" id="reload-button" class="magic-tool-button">
+              <i class="refresh icon"></i> Другой сервер
+            </button>
+          </div>
+        </div>
+        <div class="magic-canvas-wrap" id="canvas-wrap">
+          <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+        </div>
+        <div class="magic-game-hint">
+          Кликни по игровому окну, чтобы передать ему управление. Для освобождения курсора нажми Esc.
+        </div>
+      </div>
+    </section>
+
+    <section class="magic-notes" aria-label="Информация">
+      <div class="magic-note">
+        <i class="info circle icon"></i>
+        <div>
+          <strong>Нужен работающий сервер</strong>
+          <p>Эта страница запускает браузерный клиент, но не создаёт игровой сервер. Укажи адрес уже запущенного ClassiCube-сервера, который поддерживает web client.</p>
+        </div>
+      </div>
+      <div class="magic-note">
+        <i class="server icon"></i>
+        <div>
+          <strong>Совместимость</strong>
+          <p>В официальной документации ClassiCube поддержка web client указана для MCGalaxy. Сервер должен быть доступен извне; для серверов с дополнительной авторизацией может потребоваться обычный клиент.</p>
+        </div>
+      </div>
+      <div class="magic-note">
+        <i class="cloud icon"></i>
+        <div>
+          <strong>Размещение на Render</strong>
+          <p>Render обслуживает сайт и браузерный клиент. Сам игровой сервер размещается отдельно — например, на VPS или у игрового хостинг-провайдера.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="magic-footer">
+      Powered by <a href="https://www.classicube.net/" target="_blank" rel="noopener noreferrer">ClassiCube</a>
+      <span>·</span> Не связан с Mojang или Microsoft
+    </footer>
+  </main>
+
+  {% if classicube_available %}
+  <script>
+    window.CLASSICUBE_CLIENT_URL = {{ url_for('static', filename='classicube.js') | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/magic.js') }}"></script>
+  {% endif %}
+</body>
+
+</html>
