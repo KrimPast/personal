@@ -14,6 +14,24 @@
 
   let clientStarted = false;
 
+  // HTTPS pages cannot open a plain TCP/WebSocket connection to a game server.
+  // ClassiCube provides a public WSS proxy that forwards the socket to the
+  // target IP. The bundled Emscripten client accepts "proxy-ip/target-ip"
+  // as its server-address argument and uses the remainder as the URL path.
+  const CLASSICUBE_HTTPS_PROXY = "34.223.5.250";
+  const CLASSICUBE_HTTPS_PROXY_PORT = "443";
+  const getClientConnection = (serverHost, serverPort) => {
+    if (window.location.protocol === "https:") {
+      // The target address and target port go in the proxy URL path; the
+      // WebSocket itself connects to the proxy's standard HTTPS port (443).
+      return {
+        address: `${CLASSICUBE_HTTPS_PROXY}/${serverHost}:${serverPort}`,
+        port: CLASSICUBE_HTTPS_PROXY_PORT,
+      };
+    }
+    return { address: serverHost, port: String(serverPort) };
+  };
+
   const setStatus = (message) => {
     if (status && message) status.textContent = String(message);
   };
@@ -115,16 +133,27 @@
 
     logOutput.textContent = "";
     if (logPanel) logPanel.hidden = true;
+    const clientConnection = getClientConnection(host, port);
+    const websocketEndpoint = window.location.protocol === "https:"
+      ? `wss://${CLASSICUBE_HTTPS_PROXY}:${CLASSICUBE_HTTPS_PROXY_PORT}/${host}:${port}/`
+      : `ws://${host}:${port}/`;
+
     setStatus(mppass
       ? `Запуск ClassiCube: ${username} → ${host}:${port}…`
       : `Запуск ${username} → ${host}:${port} без mppass. Сервер должен разрешать вход без проверки аккаунта.`);
+    addLog("network", `WebSocket endpoint: ${websocketEndpoint}`);
+    if (window.location.protocol === "https:") {
+      addLog("network", `Маршрут: официальный прокси ClassiCube → ${host}:${port}`);
+    }
 
     // This follows ClassiCube's documented Emscripten Module setup.
+    // On HTTPS, the third argument is proxy-ip/target-ip:target-port and the
+    // fourth argument is 443. The proxy forwards plain TCP to that destination.
     // Never log or send mppass to the Flask application.
     window.Module = {
       preRun: [resizeCanvas],
       postRun: [],
-      arguments: [username, mppass, host, String(port)],
+      arguments: [username, mppass, clientConnection.address, clientConnection.port],
       print: (...args) => {
         const message = args.map((item) => String(item)).join(" ");
         console.log("[ClassiCube]", message);
@@ -185,7 +214,9 @@
     };
     document.body.appendChild(clientScript);
 
-    setStatus("Клиент загружен. Если экран останется на Connecting, открой «Диагностика подключения» ниже и проверь точный ник и mppass этого сервера.");
+    setStatus(window.location.protocol === "https:"
+      ? "Клиент загружен. Подключение выполняется через официальный WebSocket-прокси ClassiCube."
+      : "Клиент загружен. Подключение выполняется напрямую по WebSocket.");
   });
 
   fullscreenButton.addEventListener("click", async () => {
