@@ -7,13 +7,53 @@
   const canvasWrap = document.getElementById("canvas-wrap");
   const fullscreenButton = document.getElementById("fullscreen-button");
   const reloadButton = document.getElementById("reload-button");
+  const logPanel = document.getElementById("client-diagnostics");
+  const logOutput = document.getElementById("client-log");
 
-  if (!form) return;
+  if (!form || !canvas) return;
 
   let clientStarted = false;
 
   const setStatus = (message) => {
-    status.textContent = message;
+    if (status && message) status.textContent = String(message);
+  };
+
+  const addLog = (kind, message) => {
+    const safeMessage = String(message ?? "").slice(0, 1000);
+    if (!safeMessage || !logOutput) return;
+    const line = `[${kind}] ${safeMessage}`;
+    logOutput.textContent = `${logOutput.textContent}\n${line}`.trim().slice(-12000);
+    if (logPanel) logPanel.hidden = false;
+  };
+
+  // ClassiCube needs an actual drawing buffer, not only CSS dimensions.
+  // Match the official web-client sample's preRun canvas resize step.
+  const resizeCanvas = () => {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(2, Math.floor(rect.width * dpr));
+    const height = Math.max(2, Math.floor((width * 9) / 16));
+    canvas.width = width - (width % 2);
+    canvas.height = height - (height % 2);
+  };
+
+  const parseDirectUrl = (value) => {
+    const directUrl = new URL(value);
+    if (directUrl.protocol !== "mc:" || !directUrl.hostname || !directUrl.port) {
+      throw new Error("Expected mc://IP:PORT/USERNAME/MPPASS");
+    }
+
+    const parts = directUrl.pathname.split("/").filter(Boolean);
+    if (parts.length !== 2) {
+      throw new Error("Expected mc://IP:PORT/USERNAME/MPPASS");
+    }
+
+    return {
+      host: directUrl.hostname,
+      port: Number(directUrl.port),
+      username: decodeURIComponent(parts[0]),
+      mppass: decodeURIComponent(parts[1]),
+    };
   };
 
   form.addEventListener("submit", (event) => {
@@ -30,44 +70,35 @@
     let port = Number(portInput.value);
     let mppass = mppassInput.value.trim();
 
-    // ClassiCube's server list can expose a signed direct-connect URI:
-    // mc://<ip>:<port>/<username>/<mppass>. Parse it locally in the browser.
+    // Accept the signed Direct URL as an alternative to entering each field.
     if (/^mc:\/\//i.test(mppass)) {
       try {
-        const directUrl = new URL(mppass);
-        const [directUsername, directMppass] = directUrl.pathname
-          .split("/")
-          .filter(Boolean)
-          .map((part) => decodeURIComponent(part));
-
-        if (directUrl.protocol !== "mc:" || !directUrl.hostname || !directUrl.port || !directUsername || !directMppass) {
-          throw new Error("Direct URL must look like mc://IP:PORT/USERNAME/MPPASS");
-        }
-
-        host = directUrl.hostname;
-        port = Number(directUrl.port);
-        username = directUsername;
-        mppass = directMppass;
+        const direct = parseDirectUrl(mppass);
+        ({ host, port, username, mppass } = direct);
         usernameInput.value = username;
         hostInput.value = host;
         portInput.value = String(port);
         mppassInput.value = mppass;
       } catch (error) {
-        setStatus("Не удалось прочитать Direct URL. Ожидается mc://IP:PORT/НИК/MPPASS.");
+        setStatus(`Не удалось прочитать Direct URL: ${error.message}`);
         return;
       }
     }
 
     if (!/^[A-Za-z0-9_]{1,16}$/.test(username)) {
-      setStatus("Никнейм: от 1 до 16 символов, только латиница, цифры и _.");
+      setStatus("Никнейм должен содержать 1–16 латинских букв, цифр или _.");
       return;
     }
     if (!/^[A-Za-z0-9.-]{1,253}$/.test(host) || host.startsWith(".") || host.endsWith(".")) {
-      setStatus("Проверь адрес: нужен домен или IPv4 без схемы и пути.");
+      setStatus("Укажи домен или IPv4-адрес без http:// и пути.");
       return;
     }
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       setStatus("Порт должен быть числом от 1 до 65535.");
+      return;
+    }
+    if (!window.CLASSICUBE_CLIENT_URL) {
+      setStatus("Не задан URL файла ClassiCube.js. Проверь Render Build Command.");
       return;
     }
 
@@ -75,51 +106,98 @@
     connectButton.disabled = true;
     form.querySelectorAll("input").forEach((input) => { input.readOnly = true; });
     gameShell.hidden = false;
-    canvas.focus();
-    setStatus(mppass
-      ? `Подключаем ${username} к ${host}:${port}…`
-      : `Подключаем ${username} к ${host}:${port} без mppass. Это сработает только на серверах без проверки аккаунта.`);
 
-    // ClassiCube's Emscripten client reads this global before the script executes.
+    // Let the browser lay out the newly visible canvas before initialising WebGL.
+    requestAnimationFrame(() => {
+      resizeCanvas();
+      canvas.focus();
+    });
+
+    logOutput.textContent = "";
+    if (logPanel) logPanel.hidden = true;
+    setStatus(mppass
+      ? `Запуск ClassiCube: ${username} → ${host}:${port}…`
+      : `Запуск ${username} → ${host}:${port} без mppass. Сервер должен разрешать вход без проверки аккаунта.`);
+
+    // This follows ClassiCube's documented Emscripten Module setup.
+    // Never log or send mppass to the Flask application.
     window.Module = {
-      preRun: [],
+      preRun: [resizeCanvas],
       postRun: [],
-      // The order is username, mppass, server IP/host, server port.
-      // An empty mppass only works on servers that disable name verification.
       arguments: [username, mppass, host, String(port)],
-      print: (...args) => console.log("[ClassiCube]", ...args),
-      printErr: (...args) => console.error("[ClassiCube]", ...args),
+      print: (...args) => {
+        const message = args.map((item) => String(item)).join(" ");
+        console.log("[ClassiCube]", message);
+        addLog("client", message);
+      },
+      printErr: (...args) => {
+        const message = args.map((item) => String(item)).join(" ");
+        console.error("[ClassiCube]", message);
+        addLog("error", message);
+      },
       canvas,
       setStatus: (message) => {
-        if (message) setStatus(message);
+        if (message) {
+          setStatus(message);
+          addLog("status", message);
+        }
       },
       totalDependencies: 0,
       monitorRunDependencies(left) {
         this.totalDependencies = Math.max(this.totalDependencies, left);
         this.setStatus(left
-          ? `Загрузка клиента… (${this.totalDependencies - left}/${this.totalDependencies})`
-          : "Клиент загружен. Устанавливаем соединение…");
+          ? `Подготовка клиента… (${this.totalDependencies - left}/${this.totalDependencies})`
+          : "Файлы клиента загружены. Подключение к серверу…");
+      },
+      onRuntimeInitialized() {
+        setStatus("Клиент запущен. Ожидаем ответ сервера…");
+      },
+      onAbort(reason) {
+        addLog("abort", reason || "ClassiCube runtime aborted");
+        setStatus("Клиент ClassiCube завершился с ошибкой. Открой диагностику ниже.");
       },
     };
+
+    window.onerror = (message, source, line, column, error) => {
+      const details = error && error.stack
+        ? error.stack
+        : `${message} (${source || "unknown"}:${line || 0}:${column || 0})`;
+      addLog("browser", details);
+      setStatus("Ошибка браузера при запуске клиента. Открой диагностику ниже.");
+      return false;
+    };
+
+    window.addEventListener("unhandledrejection", (event) => {
+      addLog("promise", event.reason && (event.reason.stack || event.reason.message) || event.reason);
+    }, { once: true });
 
     const clientScript = document.createElement("script");
     clientScript.async = true;
     clientScript.src = window.CLASSICUBE_CLIENT_URL;
+    clientScript.onload = () => {
+      addLog("loader", "ClassiCube.js загружен браузером.");
+    };
     clientScript.onerror = () => {
-      setStatus("Не удалось загрузить ClassiCube. Обнови страницу или проверь наличие static/classicube.js.");
+      addLog("loader", `Не удалось загрузить ${clientScript.src}`);
+      setStatus("Не удалось загрузить ClassiCube.js. Проверь Render Build Command и путь static/classicube.js.");
       connectButton.disabled = false;
       clientStarted = false;
     };
     document.body.appendChild(clientScript);
+
+    setStatus("Клиент загружен. Если экран останется на Connecting, открой «Диагностика подключения» ниже и проверь точный ник и mppass этого сервера.");
   });
 
   fullscreenButton.addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement) {
-        await (canvasWrap.requestFullscreen || canvasWrap.webkitRequestFullscreen).call(canvasWrap);
+        const requestFullscreen = canvasWrap.requestFullscreen || canvasWrap.webkitRequestFullscreen;
+        if (requestFullscreen) await requestFullscreen.call(canvasWrap);
       } else {
-        await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exitFullscreen) await exitFullscreen.call(document);
       }
+      resizeCanvas();
     } catch (error) {
       console.error("Fullscreen request failed:", error);
       setStatus("Браузер не разрешил полноэкранный режим.");

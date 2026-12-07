@@ -101,11 +101,15 @@
           </div>
         </div>
         <div class="magic-canvas-wrap" id="canvas-wrap">
-          <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+          <canvas id="canvas" width="1000" height="562" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
         </div>
         <div class="magic-game-hint">
           Кликни по игровому окну, чтобы передать ему управление. Для освобождения курсора нажми Esc.
         </div>
+        <details id="client-diagnostics" class="magic-diagnostics" hidden>
+          <summary>Диагностика подключения</summary>
+          <pre id="client-log" aria-live="polite"></pre>
+        </details>
       </div>
     </section>
 
