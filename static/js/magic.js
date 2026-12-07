@@ -14,17 +14,20 @@
 
   let clientStarted = false;
 
-  // HTTPS pages cannot open a plain TCP/WebSocket connection to a game server.
-  // ClassiCube's official proxy accepts a WSS URL whose path identifies the
-  // target server. Keep the actual game address/port in Module.arguments;
-  // configure the browser WebSocket endpoint separately through Emscripten's
-  // supported Module.websocket.url override. Putting a slash in the address
-  // argument is incorrect: Emscripten appends the socket port after it.
-  const CLASSICUBE_HTTPS_PROXY = "34.223.5.250";
+  // Match the official ClassiCube website's proxy-mode arguments exactly.
+  // Its current integration passes the proxy hostname and target destination
+  // together as argument 3, with 443 as argument 4, for example:
+  //   [username, mppass, "ws.classicube.net/142.93.199.238:25599", "443"]
+  // ClassiCube.js splits argument 3 at '/', then builds:
+  //   wss://ws.classicube.net:443/<target-ip>:<target-port>
+  // Do not substitute the proxy IP: the hostname is required for the proxy
+  // endpoint/TLS host routing. Do not use Module.websocket.url; this runtime
+  // does not consume that setting.
+  const CLASSICUBE_HTTPS_PROXY = "ws.classicube.net";
   const CLASSICUBE_HTTPS_PROXY_PORT = "443";
   const getWebSocketEndpoint = (serverHost, serverPort) => {
     if (window.location.protocol !== "https:") return null;
-    return `wss://${CLASSICUBE_HTTPS_PROXY}:${CLASSICUBE_HTTPS_PROXY_PORT}/${serverHost}:${serverPort}/`;
+    return `wss://${CLASSICUBE_HTTPS_PROXY}/${serverHost}:${serverPort}`;
   };
 
   const setStatus = (message) => {
@@ -130,6 +133,12 @@
     if (logPanel) logPanel.hidden = true;
     const websocketEndpoint = getWebSocketEndpoint(host, port)
       || `ws://${host}:${port}/`;
+    const clientAddress = window.location.protocol === "https:"
+      ? `${CLASSICUBE_HTTPS_PROXY}/${host}:${port}`
+      : host;
+    const clientPort = window.location.protocol === "https:"
+      ? CLASSICUBE_HTTPS_PROXY_PORT
+      : String(port);
 
     setStatus(mppass
       ? `Запуск ClassiCube: ${username} → ${host}:${port}…`
@@ -139,15 +148,15 @@
       addLog("network", `Маршрут: официальный прокси ClassiCube → ${host}:${port}`);
     }
 
-    // Keep the normal game target in the documented argument order. On HTTPS,
-    // Emscripten's websocket.url override selects the official WSS proxy and
-    // embeds the target IP:port in the proxy path. This avoids Emscripten
-    // appending the target port to the end of a path (the previous bug).
+    // Exact official-site argument layout: [username, mppass, address, port].
+    // On HTTPS, address is "ws.classicube.net/<game-ip>:<game-port>" and the
+    // separate port argument is "443". ClassiCube.js builds the WSS URL from
+    // those two arguments itself. On local HTTP, retain direct host + game port.
     // Never log or send mppass to the Flask application.
     window.Module = {
       preRun: [resizeCanvas],
       postRun: [],
-      arguments: [username, mppass, host, String(port)],
+      arguments: [username, mppass, clientAddress, clientPort],
       print: (...args) => {
         const message = args.map((item) => String(item)).join(" ");
         console.log("[ClassiCube]", message);
@@ -159,9 +168,6 @@
         addLog("error", message);
       },
       canvas,
-      ...(window.location.protocol === "https:"
-        ? { websocket: { url: websocketEndpoint } }
-        : {}),
       setStatus: (message) => {
         if (message) {
           setStatus(message);
